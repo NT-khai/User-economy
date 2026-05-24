@@ -1,9 +1,20 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Footer, Navbar } from "../components";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
 import { Link } from "react-router-dom";
+import { setCart } from "../redux/action";
+import { getCart, isLoggedIn } from "../api/cart";
+
 const Checkout = () => {
   const state = useSelector((state) => state.handleCart);
+  const dispatch = useDispatch();
+
+  useEffect(() => {
+    if (!isLoggedIn()) return;
+    getCart()
+      .then((data) => dispatch(setCart(data.items ?? [])))
+      .catch(() => dispatch(setCart([])));
+  }, [dispatch]);
 
   const EmptyCart = () => {
     return (
@@ -24,12 +35,9 @@ const Checkout = () => {
     let subtotal = 0;
     let shipping = 30.0;
     let totalItems = 0;
-    state.map((item) => {
-      return (subtotal += item.price * item.qty);
-    });
-
-    state.map((item) => {
-      return (totalItems += item.qty);
+    state.forEach((item) => {
+      subtotal += item.price * item.qty;
+      totalItems += item.qty;
     });
     return (
       <>
@@ -282,6 +290,23 @@ const Checkout = () => {
       </>
     );
   };
+  if (!isLoggedIn()) {
+    return (
+      <>
+        <Navbar />
+        <div className="container my-3 py-3 text-center">
+          <h1 className="text-center">Checkout</h1>
+          <hr />
+          <p className="lead">Please login to checkout.</p>
+          <Link to="/login" className="btn btn-dark">
+            Login
+          </Link>
+        </div>
+        <Footer />
+      </>
+    );
+  }
+
   return (
     <>
       <Navbar />

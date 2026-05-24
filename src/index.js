@@ -17,8 +17,10 @@ import {
   Register,
   Checkout,
   PageNotFound,
+  Profile,
 } from "./pages";
 import ScrollToTop from "./components/ScrollToTop";
+import CartSync from "./components/CartSync";
 import { Toaster } from "react-hot-toast";
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
@@ -26,6 +28,7 @@ root.render(
   <BrowserRouter>
     <ScrollToTop>
       <Provider store={store}>
+        <CartSync />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/product" element={<Products />} />
@@ -36,6 +39,7 @@ root.render(
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/checkout" element={<Checkout />} />
+          <Route path="/profile" element={<Profile />} />
           <Route path="*" element={<PageNotFound />} />
           <Route path="/product/*" element={<PageNotFound />} />
         </Routes>

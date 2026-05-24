@@ -1,12 +1,35 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Footer, Navbar } from "../components";
 import { useSelector, useDispatch } from "react-redux";
-import { addCart, delCart } from "../redux/action";
-import { Link } from "react-router-dom";
+import { setCart } from "../redux/action";
+import { Link, useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+import {
+  getCart,
+  addCartItem,
+  decrementCartItem,
+  isLoggedIn,
+} from "../api/cart";
 
 const Cart = () => {
   const state = useSelector((state) => state.handleCart);
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isLoggedIn()) return;
+
+    const loadCart = async () => {
+      try {
+        const data = await getCart();
+        dispatch(setCart(data.items ?? []));
+      } catch (error) {
+        toast.error(error.message);
+      }
+    };
+
+    loadCart();
+  }, [dispatch]);
 
   const EmptyCart = () => {
     return (
@@ -23,24 +46,40 @@ const Cart = () => {
     );
   };
 
-  const addItem = (product) => {
-    dispatch(addCart(product));
+  const requireLogin = () => {
+    toast.error("Please login to manage your cart");
+    navigate("/login");
   };
-  const removeItem = (product) => {
-    dispatch(delCart(product));
+
+  const addItem = async (item) => {
+    if (!isLoggedIn()) return requireLogin();
+    try {
+      const data = await addCartItem(item.id);
+      dispatch(setCart(data.items ?? []));
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const removeItem = async (item) => {
+    if (!isLoggedIn()) return requireLogin();
+    try {
+      const data = await decrementCartItem(item.id);
+      dispatch(setCart(data.items ?? []));
+    } catch (error) {
+      toast.error(error.message);
+    }
   };
 
   const ShowCart = () => {
     let subtotal = 0;
     let shipping = 30.0;
     let totalItems = 0;
-    state.map((item) => {
-      return (subtotal += item.price * item.qty);
+    state.forEach((item) => {
+      subtotal += item.price * item.qty;
+      totalItems += item.qty;
     });
 
-    state.map((item) => {
-      return (totalItems += item.qty);
-    });
     return (
       <>
         <section className="h-100 gradient-custom">
@@ -54,7 +93,7 @@ const Cart = () => {
                   <div className="card-body">
                     {state.map((item) => {
                       return (
-                        <div key={item.id}>
+                        <div key={item.cartItemId ?? item.id}>
                           <div className="row d-flex align-items-center">
                             <div className="col-lg-3 col-md-12">
                               <div
@@ -63,7 +102,6 @@ const Cart = () => {
                               >
                                 <img
                                   src={item.image}
-                                  // className="w-100"
                                   alt={item.title}
                                   width={100}
                                   height={75}
@@ -75,8 +113,6 @@ const Cart = () => {
                               <p>
                                 <strong>{item.title}</strong>
                               </p>
-                              {/* <p>Color: blue</p>
-                              <p>Size: M</p> */}
                             </div>
 
                             <div className="col-lg-4 col-md-6">
@@ -86,9 +122,7 @@ const Cart = () => {
                               >
                                 <button
                                   className="btn px-3"
-                                  onClick={() => {
-                                    removeItem(item);
-                                  }}
+                                  onClick={() => removeItem(item)}
                                 >
                                   <i className="fas fa-minus"></i>
                                 </button>
@@ -97,9 +131,7 @@ const Cart = () => {
 
                                 <button
                                   className="btn px-3"
-                                  onClick={() => {
-                                    addItem(item);
-                                  }}
+                                  onClick={() => addItem(item)}
                                 >
                                   <i className="fas fa-plus"></i>
                                 </button>
@@ -160,6 +192,23 @@ const Cart = () => {
       </>
     );
   };
+
+  if (!isLoggedIn()) {
+    return (
+      <>
+        <Navbar />
+        <div className="container my-3 py-3 text-center">
+          <h1 className="text-center">Cart</h1>
+          <hr />
+          <p className="lead">Please login to view your cart.</p>
+          <Link to="/login" className="btn btn-dark">
+            Login
+          </Link>
+        </div>
+        <Footer />
+      </>
+    );
+  }
 
   return (
     <>

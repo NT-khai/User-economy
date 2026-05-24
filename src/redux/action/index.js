@@ -1,15 +1,19 @@
-// For Add Item to Cart
-export const addCart = (product) =>{
-    return {
-        type:"ADDITEM",
-        payload:product
-    }
-}
+export const setCart = (items) => ({
+  type: "SET_CART",
+  payload: items,
+});
 
-// For Delete Item to Cart
-export const delCart = (product) =>{
-    return {
-        type:"DELITEM",
-        payload:product
-    }
-}
+export const clearCart = () => ({
+  type: "CLEAR_CART",
+});
+
+// Kept for compatibility — prefer API helpers in api/cart.js
+export const addCart = (product) => ({
+  type: "ADDITEM",
+  payload: product,
+});
+
+export const delCart = (product) => ({
+  type: "DELITEM",
+  payload: product,
+});

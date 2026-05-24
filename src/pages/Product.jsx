@@ -3,39 +3,88 @@ import Skeleton from "react-loading-skeleton";
 import { Link, useParams } from "react-router-dom";
 import Marquee from "react-fast-marquee";
 import { useDispatch } from "react-redux";
-import { addCart } from "../redux/action";
+import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+import { setCart } from "../redux/action";
+import { addCartItem, isLoggedIn } from "../api/cart";
 
 import { Footer, Navbar } from "../components";
 
+const API_URL = "http://localhost:3000";
+
+const normalizeProduct = (item) => ({
+  ...item,
+  price: Number(item.price),
+});
+
 const Product = () => {
   const { id } = useParams();
-  const [product, setProduct] = useState([]);
+  const [product, setProduct] = useState(null);
   const [similarProducts, setSimilarProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loading2, setLoading2] = useState(false);
 
   const dispatch = useDispatch();
+  const navigate = useNavigate();
 
-  const addProduct = (product) => {
-    dispatch(addCart(product));
+  const addProduct = async (product) => {
+    if (!isLoggedIn()) {
+      toast.error("Please login to add to cart");
+      navigate("/login");
+      return;
+    }
+    try {
+      const data = await addCartItem(product.id);
+      dispatch(setCart(data.items ?? []));
+      toast.success("Added to cart");
+    } catch (error) {
+      toast.error(error.message);
+    }
   };
 
   useEffect(() => {
+    let cancelled = false;
+
     const getProduct = async () => {
       setLoading(true);
       setLoading2(true);
-      const response = await fetch(`https://fakestoreapi.com/products/${id}`);
-      const data = await response.json();
-      setProduct(data);
-      setLoading(false);
-      const response2 = await fetch(
-        `https://fakestoreapi.com/products/category/${data.category}`
-      );
-      const data2 = await response2.json();
-      setSimilarProducts(data2);
-      setLoading2(false);
+      setSimilarProducts([]);
+
+      try {
+        const response = await fetch(`${API_URL}/products/${id}`);
+        if (!response.ok) throw new Error("Product not found");
+        const data = normalizeProduct(await response.json());
+        if (cancelled) return;
+
+        setProduct(data);
+        setLoading(false);
+
+        if (data.category) {
+          const response2 = await fetch(
+            `${API_URL}/products?category=${encodeURIComponent(data.category)}&limit=5`,
+          );
+          if (response2.ok) {
+            const data2 = await response2.json();
+            const items = (data2.data ?? data2)
+              .map(normalizeProduct)
+              .filter((item) => String(item.id) !== String(id));
+            if (!cancelled) setSimilarProducts(items);
+          }
+        }
+      } catch {
+        if (!cancelled) setProduct(null);
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+          setLoading2(false);
+        }
+      }
     };
+
     getProduct();
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   const Loading = () => {
@@ -62,6 +111,17 @@ const Product = () => {
   };
 
   const ShowProduct = () => {
+    if (!product) {
+      return (
+        <div className="container my-5 py-2 text-center">
+          <p className="lead">Product not found.</p>
+          <Link to="/product" className="btn btn-dark">
+            Back to Products
+          </Link>
+        </div>
+      );
+    }
+
     return (
       <>
         <div className="container my-5 py-2">
@@ -79,8 +139,16 @@ const Product = () => {
               <h4 className="text-uppercase text-muted">{product.category}</h4>
               <h1 className="display-5">{product.title}</h1>
               <p className="lead">
-                {product.rating && product.rating.rate}{" "}
-                <i className="fa fa-star"></i>
+                {product.rating_rate != null && (
+                  <>
+                    {Number(product.rating_rate)} <i className="fa fa-star"></i>
+                    {product.rating_count != null && (
+                      <span className="text-muted ms-2">
+                        ({product.rating_count} reviews)
+                      </span>
+                    )}
+                  </>
+                )}
               </p>
               <h3 className="display-6  my-4">${product.price}</h3>
               <p className="lead">{product.description}</p>
@@ -140,7 +208,9 @@ const Product = () => {
                   />
                   <div className="card-body">
                     <h5 className="card-title">
-                      {item.title.substring(0, 15)}...
+                      {item.title?.length > 15
+                        ? `${item.title.substring(0, 15)}...`
+                        : item.title}
                     </h5>
                   </div>
                   {/* <ul className="list-group list-group-flush">
@@ -175,12 +245,8 @@ const Product = () => {
         <div className="row">{loading ? <Loading /> : <ShowProduct />}</div>
         <div className="row my-5 py-5">
           <div className="d-none d-md-block">
-          <h2 className="">You may also Like</h2>
-            <Marquee
-              pauseOnHover={true}
-              pauseOnClick={true}
-              speed={50}
-            >
+            <h2 className="">You may also Like</h2>
+            <Marquee pauseOnHover={true} pauseOnClick={true} speed={50}>
               {loading2 ? <Loading2 /> : <ShowSimilarProduct />}
             </Marquee>
           </div>
